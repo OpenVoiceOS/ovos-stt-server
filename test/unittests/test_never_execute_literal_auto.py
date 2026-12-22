@@ -98,6 +98,34 @@ def test_multi_resolves_auto_through_the_detector(load_stt):
 
 
 @patch("ovos_stt_http_server.load_stt_plugin")
+def test_multi_model_auto_config_lang_of_auto_is_not_a_fallback(load_stt):
+    """A configured lang of "auto" resolves nothing, so it is not a fallback."""
+    load_stt.return_value = RejectsAuto
+    mm = srv.MultiModelContainer("fake", config={"lang": "auto"})
+
+    with pytest.raises(ValueError) as err:
+        mm.process_audio(srv.AudioData(b"xx", 16000, 2), "auto")
+
+    assert "auto" in str(err.value)
+    assert mm.engines == {}
+
+
+@patch("ovos_stt_http_server.load_stt_plugin")
+def test_multi_model_auto_prefers_a_transformer_resolved_lang(load_stt):
+    """A language an audio transformer resolved wins over the detector."""
+    load_stt.return_value = RejectsAuto
+    mm = srv.MultiModelContainer("fake")
+    mm.lang_plugin = DetectsPortuguese()
+    audio = srv.AudioData(b"xx", 16000, 2)
+
+    with patch.object(mm, "transform_audio", return_value=(audio, {"stt_lang": "en-US"})):
+        text, lang = mm.transcribe(audio, "auto")
+
+    assert (text, lang) == ("transcribed:en-US", "en-US")
+    assert set(mm.engines) == {"en-US"}
+
+
+@patch("ovos_stt_http_server.load_stt_plugin")
 def test_multi_falls_back_to_the_configured_language(load_stt):
     load_stt.return_value = RejectsAuto
     mc = srv.MultiModelContainer("fake", config={"lang": "pt-PT"})
