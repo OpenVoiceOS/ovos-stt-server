@@ -22,7 +22,7 @@ classifiers = [
     "Intended Audience :: Developers",
 ]
 dependencies = [
-    "ovos-plugin-manager>=2.10.0a1,<3.0.0",
+    "ovos-plugin-manager>=2.10.0a1,<4.0.0",
     "fastapi>=0.115",
     "uvicorn>=0.34",
     "ovos-utils>=0.0.32",
