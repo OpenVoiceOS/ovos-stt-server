@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.4a1](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.28.4a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.28.3a2...0.28.4a1)
+
+**Merged pull requests:**
+
+- fix: accept ovos-plugin-manager 3 [\#154](https://github.com/OpenVoiceOS/ovos-stt-server/pull/154) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.28.3a2](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.28.3a2) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.28.3a1...0.28.3a2)
@@ -251,7 +259,6 @@
 - feat: AssemblyAI-compatible STT router \(/assemblyai\) [\#56](https://github.com/OpenVoiceOS/ovos-stt-server/pull/56) ([JarbasAl](https://github.com/JarbasAl))
 - feat: Google Cloud STT-compatible router \(/google\) [\#55](https://github.com/OpenVoiceOS/ovos-stt-server/pull/55) ([JarbasAl](https://github.com/JarbasAl))
 - feat: Deepgram-compatible STT router \(/deepgram\) [\#54](https://github.com/OpenVoiceOS/ovos-stt-server/pull/54) ([JarbasAl](https://github.com/JarbasAl))
-- feat: modernize foundation \(no compat endpoints\) [\#52](https://github.com/OpenVoiceOS/ovos-stt-server/pull/52) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.1.5a10](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a10) (2026-01-09)
 
