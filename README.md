@@ -99,7 +99,7 @@ The native API is unauthenticated. Audio is sent as the raw request body.
 
 The body must be **raw PCM** (16-bit signed, mono). The server answers HTTP 400
 with a message when `lang` names a language the engine does not list in
-`available_languages`. Example with a WAV file
+`available_languages`, or when the body ends inside a sample. Example with a WAV file
 decoded to PCM on the fly:
 
 ```bash

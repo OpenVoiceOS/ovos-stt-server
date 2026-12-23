@@ -141,6 +141,7 @@ class ModelContainer(TransformerPipelines):
             The language is never "auto".
         """
         lang = lang or "auto"
+        _reject_invalid_audio(audio)
         audio, context = self.transform_audio(audio)
         if lang == "auto" and context.get("stt_lang"):
             lang = context["stt_lang"]
@@ -196,6 +197,19 @@ def _reject_unsupported_lang(lang: str, supported) -> None:
     if supported and not any(lang_matches(lang, tag, max_distance=_SAME_LANGUAGE_MAX_DISTANCE)
                              for tag in supported):
         raise InvalidInput(f"the language '{lang}' is not one this STT engine supports.")
+
+
+def _reject_invalid_audio(audio: AudioData) -> None:
+    """Raise when the audio ends inside a sample.
+
+    PCM is a whole number of samples. A body cut inside one decodes in no
+    engine: numpy answers `buffer size must be a multiple of element size`.
+    """
+    width = audio.sample_width
+    if len(audio.frame_data) % width:
+        raise InvalidInput(
+            f"the audio is {len(audio.frame_data)} bytes, which is not a whole "
+            f"number of {width}-byte samples. Send complete samples.")
 
 
 def _reject_unresolved_lang(lang: Optional[str]) -> str:
@@ -294,6 +308,7 @@ class MultiModelContainer(TransformerPipelines):
             UnresolvedLanguage: no step resolved a language.
         """
         lang = lang or "auto"
+        _reject_invalid_audio(audio)
         audio, context = self.transform_audio(audio)
         if lang == "auto" and context.get("stt_lang"):
             lang = context["stt_lang"]
@@ -352,7 +367,7 @@ def create_app(stt_plugin: str, lang_plugin: str = None, multi: bool = False,
     @app.exception_handler(InvalidInput)
     @app.exception_handler(UnresolvedLanguage)
     async def unresolved_language(request: Request, exc: ValueError):
-        """Answer 400 when the request carries no language the engine can use.
+        """Answer 400 when the request carries no language or audio the engine can use.
 
         Every vendor-compat router treats the language as optional, because
         the API it imitates does. A request that resolves no language is a
