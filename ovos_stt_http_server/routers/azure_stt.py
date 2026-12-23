@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from starlette.websockets import WebSocketState
 
 from ovos_plugin_manager.utils.audio import AudioData
-from ovos_stt_http_server.audio_utils import multipart_audio_to_audiodata
+from ovos_stt_http_server.audio_utils import upload_to_audio_data
 
 
 # ----------------------------------------------------------------------
@@ -123,7 +123,7 @@ def make_azure_stt_router(model) -> APIRouter:
         accepted and ignored.
         """
         audio_bytes = await request.body()
-        audio = multipart_audio_to_audiodata(audio_bytes, "audio.wav")
+        audio = upload_to_audio_data(audio_bytes, "audio.wav")
         text = model.process_audio(audio, language) or ""
         # Duration = audio length in 100-ns units (not processing latency)
         audio_seconds = len(audio.frame_data) / (audio.sample_rate * audio.sample_width)
