@@ -9,7 +9,7 @@ description = "simple fastapi server to host OpenVoiceOS stt plugins as a servic
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{name = "JarbasAi", email = "jarbasai@mailfence.com"}]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 
 keywords = [
     "plugin",
