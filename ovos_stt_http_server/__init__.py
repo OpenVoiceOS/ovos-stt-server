@@ -155,8 +155,11 @@ class ModelContainer(TransformerPipelines):
             # a detector that answers "auto" resolved nothing
             lang = self.engine.lang
         lang = _reject_unresolved_lang(lang)
-        _reject_unsupported_lang(lang, self.engine.available_languages)
-        utterance = self.engine.execute(audio, language=lang) or ""
+        try:
+            utterance = self.engine.execute(audio, language=lang) or ""
+        except ValueError:
+            _reject_unsupported_lang(lang, self.engine.available_languages)
+            raise
         return self.transform_utterance(utterance, lang), lang
 
     def process_audio(self, audio: AudioData, lang: str = "auto"):
@@ -192,9 +195,12 @@ _SAME_LANGUAGE_MAX_DISTANCE = 79
 def _reject_unsupported_lang(lang: str, supported) -> None:
     """Raise when the engine advertises languages and none is this one's language.
 
-    An engine that advertises no languages is not checked.
+    Called only after the engine refused the language: the advertised list is
+    not complete for every plugin, so a language the engine serves is never
+    checked. An engine that advertises no list is not checked. A plugin class
+    with an instance property gives no list.
     """
-    if supported and not any(lang_matches(lang, tag, max_distance=_SAME_LANGUAGE_MAX_DISTANCE)
+    if isinstance(supported, (set, frozenset, list, tuple)) and supported and not any(lang_matches(lang, tag, max_distance=_SAME_LANGUAGE_MAX_DISTANCE)
                              for tag in supported):
         raise InvalidInput(f"the language '{lang}' is not one this STT engine supports.")
 
@@ -322,9 +328,13 @@ class MultiModelContainer(TransformerPipelines):
             # a detector that answers "auto" resolved nothing
             lang = self._configured_lang()
         lang = _reject_unresolved_lang(lang)
-        _reject_unsupported_lang(lang, self.plugin_class.available_languages)
-        engine = self.get_engine(lang)
-        utterance = engine.execute(audio, language=lang) or ""
+        try:
+            utterance = self.get_engine(lang).execute(audio, language=lang) or ""
+        except ValueError:
+            # a plugin can refuse the language before it gives an engine
+            engine = self.engines.get(lang) or self.plugin_class
+            _reject_unsupported_lang(lang, engine.available_languages)
+            raise
         return self.transform_utterance(utterance, lang), lang
 
 

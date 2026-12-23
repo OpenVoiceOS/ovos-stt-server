@@ -71,3 +71,54 @@ def test_plugin_value_error_still_answers_500(make_client):
 def test_engine_without_advertised_languages_is_not_checked(make_client):
     resp = make_client(SilentSTT).post("/stt?lang=xx-YY", content=PCM)
     assert (resp.status_code, resp.text) == (200, "transcribed:xx-yy")
+
+
+class PropertySTT(StubSTT):
+    """The list is an instance property, as in the Whisper plugins."""
+
+    @property
+    def available_languages(self) -> set:
+        return {"en", "pt", "zh"}
+
+
+class AnyLanguageSTT(StubSTT):
+    """A short list, but the loaded model serves whatever it is asked, as a
+    one-language plugin or a configured NeMo model does."""
+    available_languages: ClassVar[set] = {"eu"}
+
+    def execute(self, audio, language=None):
+        return f"transcribed:{language}"
+
+
+def test_a_plugin_with_an_instance_property_is_served(make_client):
+    resp = make_client(PropertySTT).post("/stt?lang=en-US", content=PCM)
+    assert (resp.status_code, resp.text) == (200, "transcribed:en-us")
+
+
+def test_a_plugin_with_an_instance_property_refuses_an_unknown_language(make_client):
+    resp = make_client(PropertySTT).post("/stt?lang=xx-YY", content=PCM)
+    assert resp.status_code == 400
+
+
+@pytest.mark.parametrize("query", ["", "?lang=auto", "?lang=ast"])
+def test_a_language_the_engine_serves_is_not_refused(make_client, query):
+    with patch("ovos_stt_http_server.Configuration", return_value={"lang": "en-US"}):
+        resp = make_client(AnyLanguageSTT).post(f"/stt{query}", content=PCM)
+    assert resp.status_code == 200, resp.text
+
+
+class NoModelSTT(StubSTT):
+    """Refuses a language it has no model for when it loads, as NeMo does."""
+    available_languages: ClassVar[set] = {"en"}
+
+    def __init__(self, config=None):
+        super().__init__(config)
+        if self.config.get("lang", "en").split("-")[0] != "en":
+            raise ValueError("a 'model' needs to be explicitly set")
+
+
+def test_a_language_with_no_model_to_load_answers_400():
+    with patch("ovos_stt_http_server.load_stt_plugin", return_value=NoModelSTT):
+        app, _ = srv.create_app("stub", multi=True)
+    resp = TestClient(app, raise_server_exceptions=False).post("/stt?lang=xx-YY", content=PCM)
+    assert resp.status_code == 400, resp.text
