@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.5a1](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.28.5a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.28.4a1...0.28.5a1)
+
+**Merged pull requests:**
+
+- fix: answer 400 for a language the engine cannot use [\#149](https://github.com/OpenVoiceOS/ovos-stt-server/pull/149) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.28.4a1](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.28.4a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.28.3a2...0.28.4a1)
@@ -258,7 +266,6 @@
 - feat: Speechmatics-compatible STT router \(/speechmatics\) [\#57](https://github.com/OpenVoiceOS/ovos-stt-server/pull/57) ([JarbasAl](https://github.com/JarbasAl))
 - feat: AssemblyAI-compatible STT router \(/assemblyai\) [\#56](https://github.com/OpenVoiceOS/ovos-stt-server/pull/56) ([JarbasAl](https://github.com/JarbasAl))
 - feat: Google Cloud STT-compatible router \(/google\) [\#55](https://github.com/OpenVoiceOS/ovos-stt-server/pull/55) ([JarbasAl](https://github.com/JarbasAl))
-- feat: Deepgram-compatible STT router \(/deepgram\) [\#54](https://github.com/OpenVoiceOS/ovos-stt-server/pull/54) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.1.5a10](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a10) (2026-01-09)
 
