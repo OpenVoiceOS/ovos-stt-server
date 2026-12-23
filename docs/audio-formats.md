@@ -3,7 +3,7 @@
 The native `/stt` endpoint accepts raw PCM bytes (16 kHz, mono, 16-bit signed).
 
 Compat routers accept uploaded audio files in a variety of formats via the
-shared helper `ovos_stt_http_server.audio_utils.multipart_audio_to_audiodata`:
+shared helper `ovos_stt_http_server.audio_utils.upload_to_audio_data`:
 
 - **WAV** is decoded with the stdlib `wave` module.
 - Any other format (mp3, flac, ogg, m4a, webm, …) is decoded via `pydub`,
@@ -15,8 +15,9 @@ shared helper `ovos_stt_http_server.audio_utils.multipart_audio_to_audiodata`:
 pip install --pre "ovos-stt-http-server[audio]"
 ```
 
-If a non-WAV upload arrives and `pydub` is not installed, the server
-replies with `501 Not Implemented`.
+If a non-WAV upload arrives and `pydub` or `ffmpeg` is not installed, the
+server replies with `501 Not Implemented`. It replies with `400 Bad Request`
+to a file that it cannot decode.
 
 ## Vendor-specific notes
 

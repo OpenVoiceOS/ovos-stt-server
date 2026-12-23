@@ -32,7 +32,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from ovos_stt_http_server.audio_utils import multipart_audio_to_audiodata
+from ovos_stt_http_server.audio_utils import upload_to_audio_data
 
 
 # ---------------------------------------------------------------------------
@@ -78,7 +78,7 @@ def make_whisper_cpp_server_router(model) -> APIRouter:
         """Shared transcription logic for both endpoints.
 
         Reads the uploaded file, converts it to ``AudioData`` via
-        ``multipart_audio_to_audiodata``, runs it through the OVOS STT
+        ``upload_to_audio_data``, runs it through the OVOS STT
         model, and returns either a JSON or plain-text response.
 
         Args:
@@ -93,7 +93,7 @@ def make_whisper_cpp_server_router(model) -> APIRouter:
             format is ``"text"``.
         """
         file_bytes = await file.read()
-        audio = multipart_audio_to_audiodata(file_bytes, file.filename or "audio.wav")
+        audio = upload_to_audio_data(file_bytes, file.filename or "audio.wav")
         text = model.process_audio(audio, language or "auto") or ""
         if (response_format or "json").lower() == "text":
             return PlainTextResponse(text)
