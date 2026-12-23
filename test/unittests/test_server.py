@@ -448,3 +448,22 @@ def test_start_stt_server_default_no_mcp(load_stt):
     app, _model = srv.start_stt_server("fake-stt")
     route_paths = [getattr(r, "path", "") for r in app.routes]
     assert not any(p == "/mcp" or p.startswith("/mcp/") for p in route_paths)
+
+
+class AudioDataDetectSTT(FakeSTT):
+    """Reads the audio as ovos-stt-plugin-fasterwhisper does."""
+
+    def detect_language(self, audio, valid_langs=None):
+        assert len(audio.get_np_float32(16000)) == 160
+        return ("fr", 0.9)
+
+
+@patch("ovos_stt_http_server.load_stt_plugin")
+def test_lang_detect_gives_the_engine_audio_data(load_stt):
+    """An STT plugin detects from AudioData, and the route receives raw PCM."""
+    load_stt.return_value = AudioDataDetectSTT
+    app, _model = srv.create_app("fake-stt")
+    client = TestClient(app, raise_server_exceptions=False)
+    r = client.post("/lang_detect", content=b"\x00\x00" * 160)
+    assert r.status_code == 200
+    assert r.json() == {"lang": "fr", "conf": 0.9}
