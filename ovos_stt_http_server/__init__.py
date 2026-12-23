@@ -117,6 +117,9 @@ class ModelContainer(TransformerPipelines):
             return self.lang_plugin.detect(audio, valid_langs)
         if not hasattr(self.engine, "detect_language"):
             raise NotImplementedError(f"{type(self.engine).__name__} does not support audio language detection")
+        if isinstance(audio, bytes):
+            # an engine detects from AudioData, a detector plugin from bytes
+            audio = AudioData(audio, 16000, 2)
         # the OPM STT template stubs detect_language; an engine that did not
         # override it cannot detect anything, so accept the plugin's own
         # NotImplementedError wording as its answer rather than probing fakes
