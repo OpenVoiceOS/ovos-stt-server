@@ -98,9 +98,9 @@ The native API is unauthenticated. Audio is sent as the raw request body.
 | `sample_width` | `2` | Sample width in bytes (`2` = int16) |
 
 The body must be **raw PCM** (16-bit signed, mono). The server answers HTTP 400
-with a message when `lang` names a language the engine does not list in
-`available_languages`, or when the body ends inside a sample. Example with a WAV file
-decoded to PCM on the fly:
+with a message when the engine refuses the language that `lang` names and does not
+list it in `available_languages`, or when the body ends inside a sample. Example with
+a WAV file decoded to PCM on the fly:
 
 ```bash
 # 16 kHz mono int16 PCM in body
