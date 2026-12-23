@@ -503,3 +503,11 @@ class TestAzureRESTResponse:
         )
         assert r.RecognitionStatus == "InitialSilenceTimeout"
         assert r.Duration == 1_000_000
+
+
+@pytest.mark.parametrize("body", [b"not audio", b"RIFF\x00\x00", b""])
+def test_unreadable_body_is_a_client_error(body):
+    app = FastAPI()
+    app.include_router(make_azure_stt_router(FakeModel()))
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.post("/azure-stt/cognitiveservices/v1", content=body).status_code == 400

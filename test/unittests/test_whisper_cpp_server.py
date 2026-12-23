@@ -245,3 +245,36 @@ class TestWhisperCppResponse:
         """Empty text is valid."""
         resp = WhisperCppResponse(text="")
         assert resp.text == ""
+
+
+class TestUnreadableUpload:
+    @pytest.fixture
+    def client(self):
+        app = FastAPI()
+        app.include_router(make_whisper_cpp_server_router(FakeModel()))
+        return TestClient(app, raise_server_exceptions=False)
+
+    def _status(self, client, name, body):
+        return client.post("/whisper-cpp/inference", files={"file": (name, body)}).status_code
+
+    def test_broken_wav_is_a_client_error(self, client):
+        assert self._status(client, "a.wav", b"not audio") == 400
+
+    def test_missing_ffmpeg_is_not_implemented(self, client, monkeypatch):
+        import pydub
+
+        def no_ffmpeg(*args, **kwargs):
+            raise FileNotFoundError(2, "No such file or directory", "ffmpeg")
+
+        monkeypatch.setattr(pydub.AudioSegment, "from_file", no_ffmpeg)
+        assert self._status(client, "a.mp3", b"ID3") == 501
+
+    def test_undecodable_mp3_is_a_client_error(self, client, monkeypatch):
+        import pydub
+        from pydub.exceptions import CouldntDecodeError
+
+        def broken(*args, **kwargs):
+            raise CouldntDecodeError("broken")
+
+        monkeypatch.setattr(pydub.AudioSegment, "from_file", broken)
+        assert self._status(client, "a.mp3", b"ID3") == 400
