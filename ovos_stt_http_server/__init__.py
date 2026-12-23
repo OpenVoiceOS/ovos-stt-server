@@ -36,7 +36,7 @@ def _load_translator():
 
     OpenAI's translations endpoint always returns English, so we run an extra
     translate step after ASR. Returns the translator, or ``None`` if no plugin
-    is configured/available (the endpoint then returns the untranslated text).
+    is configured/available (the endpoint then answers 501).
     """
     try:
         from ovos_plugin_manager.language import OVOSLangTranslationFactory
@@ -474,9 +474,10 @@ def create_app(stt_plugin: str, lang_plugin: str = None, multi: bool = False,
     except ImportError:
         LOG.debug("aiortc not installed; skipping vosk-webrtc router")
     from ovos_stt_http_server.routers.openai_whisper import make_openai_whisper_router
-    app.include_router(make_openai_whisper_router(model, translator=_load_translator()))
+    translator = _load_translator()
+    app.include_router(make_openai_whisper_router(model, translator=translator))
     from ovos_stt_http_server.routers.whisper_cpp_server import make_whisper_cpp_server_router
-    app.include_router(make_whisper_cpp_server_router(model))
+    app.include_router(make_whisper_cpp_server_router(model, translator=translator))
     from ovos_stt_http_server.routers.speechmatics import make_speechmatics_router
     app.include_router(make_speechmatics_router(model))
     from ovos_stt_http_server.routers.google_stt import make_google_stt_router
