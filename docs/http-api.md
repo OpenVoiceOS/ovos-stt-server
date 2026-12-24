@@ -76,7 +76,7 @@ With `--multi` and no `--lang-engine`, the answer is HTTP 501.
 
 | Status | Cause |
 |---|---|
-| 400 | The server [found no language](configuration.md#language-choice), or the plugin refused it. |
+| 400 | The server [found no language](configuration.md#language-choice), or the plugin refused a language that its list does not have. |
 | 400 | The audio ends in the middle of a sample. |
 | 400 | `/stt/json`: the audio is empty, is not base64, or is a WAV file that the server cannot read. |
 | 422 | `/stt/json`: a field is missing or out of range. |

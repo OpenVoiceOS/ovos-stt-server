@@ -14,6 +14,9 @@ They do not run on `/lang_detect`.
 - An **audio transformer** gets the audio first. A language detector in this chain sets the language of an `auto` request.
 - An **utterance transformer** gets the transcript. The client receives its result.
 
+When the utterance transformers return an empty list, the client receives the transcript from before them.
+For this reason, `ovos-utterance-cancel-plugin` does not remove a transcript on this server.
+
 ## Configuration
 
 The server loads a plugin when its name is in the section and the plugin is installed.

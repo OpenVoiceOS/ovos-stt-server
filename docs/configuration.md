@@ -64,7 +64,12 @@ When no step gives a language, an HTTP route answers 400.
 A language that the request names is never replaced.
 
 An HTTP route also answers 400 when the plugin refuses the language with a `ValueError`,
-and the plugin does not list that language as available.
+and the plugin has a list of languages without that language.
+When the plugin gives no list, the answer is 500.
+
+Two routes are exceptions to these rules.
+The AWS batch route answers HTTP 200 with a completed job and an empty transcript.
+The vosk WebRTC route transcribes after its HTTP answer, so that answer does not report these errors.
 
 ## One instance for each language
 

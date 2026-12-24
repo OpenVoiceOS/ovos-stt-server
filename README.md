@@ -88,8 +88,10 @@ On the OpenVoiceOS device, install the client plugin
 [ovos-stt-server-plugin](https://github.com/OpenVoiceOS/ovos-stt-server-plugin):
 
 ```bash
-uv pip install ovos-stt-plugin-server
+uv pip install --prerelease=allow ovos-stt-plugin-server
 ```
+
+`--prerelease=allow` is necessary: the stable release needs the `SpeechRecognition` package and does not install it.
 
 Then set it in the `mycroft.conf` of the device:
 

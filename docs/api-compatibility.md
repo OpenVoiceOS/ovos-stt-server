@@ -29,7 +29,7 @@ These rules apply to all the routes:
 | Groq | `POST /groq/openai/v1/audio/transcriptions` | `auto` |
 | Deepgram | `POST /deepgram/v1/listen`, `WS /deepgram/v1/listen` | `en` |
 | Google Cloud Speech v1 | `POST /google/v1/speech:recognize` | `en-US` |
-| AssemblyAI | `POST /assemblyai/v2/upload`, `POST /assemblyai/v2/transcript`, `GET /assemblyai/v2/transcript/{transcript_id}`, `WS /assemblyai/v2/realtime/ws`, `WS /assemblyai/v3/ws` | `en` |
+| AssemblyAI | `POST /assemblyai/v2/upload`, `POST /assemblyai/v2/transcript`, `GET /assemblyai/v2/transcript/{transcript_id}`, `WS /assemblyai/v2/realtime/ws`, `WS /assemblyai/v3/ws` | `en`; the WebSocket routes always use `en` |
 | Gladia | `POST /gladia/v2/upload`, `POST /gladia/v2/transcription`, `GET /gladia/v2/transcription/{job_id}` | `auto` |
 | Speechmatics | `POST /speechmatics/v2/jobs`, `GET /speechmatics/v2/jobs`, `GET /speechmatics/v2/jobs/{job_id}`, `GET /speechmatics/v2/jobs/{job_id}/transcript`, `DELETE /speechmatics/v2/jobs/{job_id}`, `WS /speechmatics/v2/rt/{language}` | `en` |
 | Azure Speech | `POST /azure-stt/cognitiveservices/v1`, `WS /azure-stt/cognitiveservices/v1` | `en-US` |
@@ -108,7 +108,9 @@ The default translator, `ovos-translate-plugin-server`, can send the text to pub
 When no translator loads, or the translation fails, the route answers HTTP 200 with the text that is not translated.
 The `verbose_json` answer then still says `en`.
 The translator gets the language that the server chose.
-For speech in a language that is not the configured one, start the server with `--lang-engine`.
+For speech in a language that is not the configured one, the server must detect the language.
+Use an STT plugin that can detect it, or start the server with `--lang-engine`.
+With `--multi`, only `--lang-engine` detects the language.
 
 ## Notes for other routes
 
