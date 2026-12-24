@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from ovos_stt_http_server.audio_utils import upload_to_audio_data
-from ovos_stt_http_server.translation import translate_to_english
+from ovos_stt_http_server.translation import transcribe_to_english
 
 
 
@@ -133,20 +133,18 @@ def make_openai_whisper_router(model, translator=None) -> APIRouter:
         duration = len(audio.frame_data) / (audio.sample_rate * audio.sample_width)
         lang = language or "auto"
 
-        # transcribe() reports the language the engine answered in, so a
-        # request that asked for "auto" no longer leaves lang unresolved: the
-        # translation below needs the real source, and verbose_json reports it.
-        if hasattr(model, "transcribe"):
+        # OpenAI /audio/translations always returns English: transcribe in the
+        # source language, then translate the text with the configured plugin.
+        if translate:
+            transcript = transcribe_to_english(model, audio, lang, translator)
+            lang = "en"
+        # transcribe() reports the language the engine answered in, and
+        # verbose_json reports it.
+        elif hasattr(model, "transcribe"):
             transcript, lang = model.transcribe(audio, lang)
             transcript = transcript or ""
         else:  # a model object that predates transcribe()
             transcript = model.process_audio(audio, lang) or ""
-        # OpenAI /audio/translations always returns English: transcribe in the
-        # source language, then translate the text to English (extra step after
-        # ASR) using the configured OVOS translate plugin.
-        if translate:
-            transcript = translate_to_english(transcript, lang, translator)
-            lang = "en"
 
         fmt = (response_format or "json").lower()
 

@@ -39,6 +39,8 @@ class DetectingModel:
         resolved = "fr-fr" if lang == "auto" else lang
         return "bonjour le monde", resolved
 
+    transcribe_source = transcribe
+
     def process_audio(self, audio, lang: str = "auto"):
         return self.transcribe(audio, lang)[0]
 

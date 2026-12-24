@@ -33,7 +33,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from ovos_stt_http_server.audio_utils import multipart_audio_to_audiodata
-from ovos_stt_http_server.translation import translate_to_english
+from ovos_stt_http_server.translation import transcribe_to_english
 
 
 # ---------------------------------------------------------------------------
@@ -99,13 +99,10 @@ def make_whisper_cpp_server_router(model, translator=None) -> APIRouter:
         file_bytes = await file.read()
         audio = multipart_audio_to_audiodata(file_bytes, file.filename or "audio.wav")
         lang = language or "auto"
-        if translate and hasattr(model, "transcribe"):
-            # the translator needs the language that the engine answered in
-            text, lang = model.transcribe(audio, lang)
+        if translate:
+            text = transcribe_to_english(model, audio, lang, translator)
         else:
             text = model.process_audio(audio, lang) or ""
-        if translate:
-            text = translate_to_english(text, lang, translator)
         if (response_format or "json").lower() == "text":
             return PlainTextResponse(text)
         return JSONResponse(WhisperCppResponse(text=text).model_dump())

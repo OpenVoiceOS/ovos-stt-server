@@ -21,7 +21,7 @@ class Model:
     def __init__(self, text, lang):
         self.answer = text, lang
 
-    def transcribe(self, audio, lang="auto"):
+    def transcribe_source(self, audio, lang="auto"):
         return self.answer
 
     def process_audio(self, audio, lang="auto"):

@@ -4,6 +4,15 @@ from fastapi import HTTPException
 from ovos_utils.log import LOG
 
 
+def transcribe_to_english(model, audio, lang: str, translator) -> str:
+    """Transcribe audio, and translate the text to English, or raise."""
+    if hasattr(model, "transcribe_source"):
+        transcript, lang = model.transcribe_source(audio, lang)
+    else:  # a model object with process_audio alone
+        transcript = model.process_audio(audio, lang) or ""
+    return translate_to_english(transcript, lang, translator)
+
+
 def translate_to_english(transcript: str, lang: str, translator) -> str:
     """Translate a transcript to English, or raise.
 
