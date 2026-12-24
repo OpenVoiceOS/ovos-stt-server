@@ -26,6 +26,13 @@ def translate_to_english(transcript: str, lang: str, translator) -> str:
     """
     if not transcript or lang.lower().split("-")[0] == "en":
         return transcript
+    if translator is None and lang == "auto":
+        raise HTTPException(
+            status_code=501,
+            detail="This server could not find the language of the speech, and it "
+                   "has no translate plugin. Name the language in the 'language' "
+                   "field, if the route has one. Or install a language detection "
+                   "plugin (--lang-engine) or a translate plugin on the server.")
     if translator is None:
         raise HTTPException(
             status_code=501,
