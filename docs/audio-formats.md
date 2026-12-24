@@ -1,40 +1,75 @@
-# Audio Formats
+# Audio formats
+<!-- agent-hint
+covers: the audio encodings that each route reads
+source: ovos_stt_http_server/audio_utils.py, ovos_stt_http_server/routers/
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/api-compatibility.md
+-->
 
-The native `/stt` endpoint accepts raw PCM bytes (16 kHz, mono, 16-bit signed).
+The routes do not read the same formats. Check your route before you send audio.
 
-Compat routers accept uploaded audio files in a variety of formats via the
-shared helper `ovos_stt_http_server.audio_utils.multipart_audio_to_audiodata`:
+"PCM" on this page is 16-bit mono PCM. When a route reads no sample rate, send 16 kHz.
 
-- **WAV** is decoded with the stdlib `wave` module.
-- Any other format (mp3, flac, ogg, m4a, webm, …) is decoded via `pydub`,
-  which requires `ffmpeg` to be available on the host.
+## File formats
 
-`pydub` is an optional dependency — install via the `[audio]` extra:
+| Route | WAV | Compressed files | Other bytes |
+|---|---|---|---|
+| `/stt` | header read as samples | no | PCM at `sample_rate` and `sample_width` |
+| `/stt/json`, MCP `transcribe` | yes | no | PCM at `sample_rate` and `sample_width` |
+| OpenAI, Groq, ElevenLabs | yes | yes | PCM |
+| whisper.cpp | yes | yes, by the file extension | a file with no extension must be WAV |
+| Azure REST | yes | no | HTTP 500 |
+| IBM Watson REST | yes | no | PCM |
+| Wit.ai | yes | no | PCM; `audio/raw` gives `rate` and `bits` |
+| Google | yes | no | PCM at `sampleRateHertz` |
+| AssemblyAI REST | yes | no | PCM |
+| AWS batch | yes, in a `data:` URI | no | empty transcript |
+| Chromium | yes | FLAC (default), OGG, MP3, by `Content-Type` | `l16` or `x-raw` is PCM at `rate` |
+| Deepgram REST, Gladia, Speechmatics batch | header read as samples | no | PCM |
+
+Some client SDKs and example scripts send a WAV file to a route that reads PCM only.
+The header is then a short noise at the start.
+A WAV file at another sample rate gives a wrong transcript on those routes.
+
+## WAV files
+
+`/stt/json`, MCP, OpenAI, Groq and ElevenLabs accept integer samples of 8, 16, 24 or 32 bits.
+They accept the extensible WAV header with integer samples too.
+They average the channels to one and give 16-bit audio to the plugin.
+A WAV file with float samples is refused.
+
+## Compressed files
+
+The OpenAI, Groq and ElevenLabs routes decode these extensions:
+
+`aac`, `flac`, `m4a`, `mp3`, `mp4`, `mpeg`, `mpga`, `oga`, `ogg`, `opus`, `webm`
+
+These routes also find FLAC, OGG, MP3, MP4 and WebM data without an extension.
+They need `pydub` and `ffmpeg` on the server:
 
 ```bash
-pip install --pre "ovos-stt-http-server[audio]"
+uv pip install --prerelease=allow "ovos-stt-http-server[audio]"
 ```
 
-If a non-WAV upload arrives and `pydub` is not installed, the server
-replies with `501 Not Implemented`.
+Without one of the two, the answer is HTTP 501.
+The whisper.cpp route answers HTTP 501 without `pydub`.
+Chromium needs `pydub` to decode. Without it, the server reads the bytes as PCM.
 
-## Vendor-specific notes
+## WebSocket routes
 
-| Vendor | Default content-type | Notes |
-| :--- | :--- | :--- |
-| OpenAI Whisper | `multipart/form-data` (`file=@`) | accepts whatever Whisper accepts |
-| Deepgram | `audio/wav` or raw PCM body | Content-Type sniffed |
-| Google Cloud STT | base64 in JSON body | `config.encoding` accepts `LINEAR16` or int 1 |
-| AssemblyAI | base64 in JSON or `audio_url` referencing `/v2/upload` | SDK-driven 3-step flow |
-| Speechmatics | `multipart/form-data` (`data_file=@`) | `config` form field carries JSON |
-| Azure Speech | `audio/wav` body (REST) or framed WS audio | rest accepts ≤60s |
-| AWS Transcribe | `data:audio/wav;base64,...` in `MediaFileUri` | inline only; S3 not fetched |
-| IBM Watson | `audio/wav` or `audio/l16;rate=16000` | WS uses `audio/l16` |
-| Wit.ai | `audio/wav` or `audio/raw;rate=...;bits=...` | content-type drives decoding |
-| Chromium | `audio/x-flac;rate=...` | FLAC encoder → pydub decoder |
-| vosk WS / MQTT | raw 16-bit PCM | rate from `config` |
-| kaldi-gstreamer | `audio/x-raw,rate=...,format=S16LE,...` caps | parsed from content-type |
-| whisper.cpp | `multipart/form-data` (`file=@`) | any audio pydub can read |
+WebSocket routes read raw 16-bit PCM. The client gives the sample rate as follows:
+
+| Route | Sample rate |
+|---|---|
+| Deepgram, AssemblyAI, Kaldi | `sample_rate` in the query string |
+| Speechmatics | `audio_format.sample_rate` in `StartRecognition` |
+| IBM Watson | `rate=` in `content-type` of the `start` message |
+| AWS streaming | `sample-rate` in the query string |
+| vosk | `config.sample_rate` |
+| Azure | always 16000 |
+
+The default is 16000.
 
 ---
-[← Index](index.md) · [Home](README.md) · [API compatibility →](api-compatibility.md)
+[← Compatible APIs](api-compatibility.md) · [Home](index.md) · [Transformers →](transformers.md)

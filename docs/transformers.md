@@ -1,25 +1,27 @@
-# Transformer Pipelines
+# Transformers
+<!-- agent-hint
+covers: audio and utterance transformer plugins around the transcription
+source: ovos_stt_http_server/__init__.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/configuration.md
+-->
 
-The server can run OVOS transformer plugins around transcription. Both
-hooks live in the model containers, so **every** surface gets them: the
-native `/stt` endpoint, all vendor-compat routers, the websocket streaming
-routes, MCP and UTCP.
+Transformer plugins change the audio before STT, or the transcript after STT.
+They run on every route that transcribes, the WebSocket routes and MCP included.
+They do not run on `/lang_detect`.
 
-- **Audio transformers** process the audio *before* the STT stage. When the
-  chain includes an `AudioLanguageDetector`, its detected language resolves
-  `lang=auto` (an explicitly requested language always wins).
-- **Utterance transformers** rewrite the *transcript* before it is
-  returned.
+- An **audio transformer** gets the audio first. A language detector in this chain sets the language of an `auto` request.
+- An **utterance transformer** gets the transcript. The client receives its result.
 
 ## Configuration
 
-Loading is config-gated and opt-in via the standard mycroft.conf sections;
-with no config the server behaves exactly as before:
+The server loads a plugin when its name is in the section and the plugin is installed.
 
 ```json
 {
   "audio_transformers": {
-    "ovos-audio-transformer-plugin-speechbrain-langdetect": {}
+    "ovos-audio-transformer-plugin-fasterwhisper": {}
   },
   "utterance_transformers": {
     "ovos-utterance-corrections-plugin": {}
@@ -27,32 +29,34 @@ with no config the server behaves exactly as before:
 }
 ```
 
-Chains run in ascending priority order (OVOS-TRANSFORM §4); an explicit
-`"order"` list in a section wins over priorities. In multi-model mode
-(`--multi`) one set of transformer instances is shared across the
-per-language engines. See the
-[ovos-plugin-manager transformer docs](https://github.com/OpenVoiceOS/ovos-plugin-manager/blob/dev/docs/transformers.md)
-for the full contract.
+The default OpenVoiceOS configuration names three utterance transformers:
+`ovos-utterance-normalizer`, `ovos-utterance-cancel-plugin` and `ovos-utterance-corrections-plugin`.
+The server runs each one that is installed in its environment.
+To stop one, set `"active": false` in its section:
 
-## When to use — and the surprise factor
+```json
+{
+  "utterance_transformers": {
+    "ovos-utterance-normalizer": {"active": false}
+  }
+}
+```
 
-An utterance transformer on the *server* means clients receive a
-**different transcript than what the STT engine heard** — a client sends
-audio saying "who is the speaker of teh house" and gets back a corrected
-string it can't distinguish from raw STT output. Do it on purpose:
+The server reads the `audio_transformers` key at the top level only.
+It does not read `listener.audio_transformers`.
 
-- **Fleet-wide corrections**: domain vocabulary fixes (product names,
-  callsigns, jargon) applied once, for every client of this server.
-- **Language routing**: an `AudioLanguageDetector` in the audio chain lets
-  heterogeneous clients send `lang=auto` and still hit the right model.
-- **Audio cleanup**: server-side denoise before STT when clients are thin
-  and can't do it themselves.
+The plugins run in the order of their priority, the lowest number first.
+An `"order"` list in a section replaces the priorities. A plugin that is not in the list does not run.
+With `--multi`, all languages share one set of transformers.
 
-If the effect should be **per-device** (one bad microphone needs denoise),
-run the audio transformer on that device instead — and never enable the
-same plugin on both sides, or it is applied twice. Similarly, if the OVOS
-stack consuming this server already runs utterance transformers
-(ovos-core does), enable each text plugin in exactly one of the two places.
+## Server or device
+
+A transcript that the server changed looks like the raw STT result to the client.
+Use a server transformer for a change that all clients must get, for example product names.
+
+Put a transformer for one microphone on that device.
+Do not run the same text plugin on the server and in the OpenVoiceOS system that calls it.
+The plugin would run two times.
 
 ---
-[← API compatibility](api-compatibility.md) · [Home](README.md) · [Wyoming integration →](wyoming-integration.md)
+[← Audio formats](audio-formats.md) · [Home](index.md) · [AI agents →](ai-agents.md)

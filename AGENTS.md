@@ -1,54 +1,56 @@
-# AGENTS.md — ovos-stt-http-server
+# AGENTS.md
 
-FastAPI micro-service that wraps any OVOS STT plugin and exposes it over HTTP, plus drop-in compatibility routers for several cloud STT vendor APIs.
+This repository is a FastAPI server that runs one OpenVoiceOS STT plugin as an HTTP service.
+It also has routes that imitate the APIs of other STT services.
+The package is `ovos-stt-http-server`, and the command is `ovos-stt-server`.
+It registers no plugin entry point.
 
-## Setup
+## Map
+
+| Path | Content |
+|---|---|
+| `ovos_stt_http_server/__init__.py` | Model containers, transformer chains, native endpoints, `create_app()`, `start_stt_server()`. |
+| `ovos_stt_http_server/__main__.py` | Command flags, starts uvicorn. |
+| `ovos_stt_http_server/routers/` | One file for each imitated API, with a `make_*_router(model)` factory. |
+| `ovos_stt_http_server/audio_utils.py` | WAV and compressed audio decoding. |
+| `ovos_stt_http_server/mcp_server.py` | The MCP `transcribe` tool. |
+| `ovos_stt_http_server/utcp.py` | The UTCP manual. |
+| `ovos_stt_http_server/vosk_grpc_server.py`, `vosk_mqtt_server.py` | Bridges that the command does not start. |
+| `ovos_stt_http_server/proto/` | Generated gRPC code. Do not edit it. |
+| `test/unittests/`, `test/end2end/`, `test/integration/` | Tests. |
+| `examples/` | Client scripts. |
+| `docs/` | User documentation. `docs/check_examples.py` compares it with the source. |
+
+`routers/utcp.py`, `build_mcp_server` and `mount_mcp_on_fastapi` are deprecated names. Do not use them in new code.
+
+## Setup and test
 
 ```bash
-pip install -e .
-# plus the STT plugin you want to serve, e.g.
-pip install ovos-stt-plugin-fasterwhisper
+uv venv
+uv pip install --python .venv/bin/python --prerelease=allow -e ".[audio,test,mcp]"
+.venv/bin/pytest test
+.venv/bin/pytest test/unittests --cov=ovos_stt_http_server
+python3 docs/check_examples.py
 ```
 
-Runtime deps: `ovos-plugin-manager`, `fastapi~=0.95`, `uvicorn~=0.22`, `ovos-utils`. Configuration is read from `mycroft.conf` via `ovos-config` (the `stt` section), exactly as inside a running assistant.
+The tests need `flac` and `ffmpeg` on the host.
 
-## Test
+## CI
 
-```bash
-pytest test/
-```
+| Workflow | What it does |
+|---|---|
+| `.github/workflows/build-tests.yml` | Runs `test` on each Python version of its matrix, with the extras `audio,test,mcp`. |
+| `.github/workflows/coverage.yml` | Runs `test/unittests` and requires 90 percent coverage. |
+| `.github/workflows/lint.yml` | The shared lint workflow of `OpenVoiceOS/gh-automations`. |
+| `.github/workflows/license_check.yml`, `pip_audit.yml`, `repo-health.yml` | Shared dependency and repository checks. |
 
-Tests live in `test/unittests/test_compat_routers.py` and use FastAPI `TestClient` with a `FakeModel`; no real STT plugin or network needed.
+No workflow runs `docs/check_examples.py`. Run it after a change of a route, a flag or a default.
 
-## Lint / Typecheck
+## Rules
 
-Lint runs in CI via `OpenVoiceOS/gh-automations/.github/workflows/lint.yml@dev`. No local lint/type config committed.
-
-## Layout
-
-- `ovos_stt_http_server/__init__.py` — core. `ModelContainer` (single engine) and `MultiModelContainer` (one engine per language) wrap a loaded STT plugin; `create_app()` builds the FastAPI app with native endpoints `GET /status`, `POST /stt`, `POST /lang_detect`, then mounts the compat routers; `start_stt_server()` returns `(app, model)`.
-- `ovos_stt_http_server/__main__.py` — CLI entry point `ovos-stt-server` (argparse, runs uvicorn).
-- `ovos_stt_http_server/routers/` — vendor-compatible routers, each mounted under a prefix: `openai_whisper.py` (`/openai`), `deepgram.py`, `google_stt.py`, `assemblyai.py`, `speechmatics.py`. Each exposes a `make_*_router(model)` factory.
-- `ovos_stt_http_server/audio_utils.py` — `multipart_audio_to_audiodata` and audio helpers.
-- `ovos_stt_http_server/audio/` — sample audio clips per language (packaged data).
-
-Entry point is a `console_scripts` script (`ovos-stt-server`), NOT an OVOS/OPM plugin entry-point group. This repo hosts plugins as a service; it does not register one.
-
-## Conventions
-
-- Branches: work on `dev`, stable on `master`. NEVER use `main`.
-- Never edit `ovos_stt_http_server/version.py`; gh-automations bumps semver from conventional-commit prefixes (`feat:`, `fix:`, `feat!:`).
-- New repos private by default; do not make source public without asking.
-- Commit identity: JarbasAi <jarbasai@mailfence.com>.
-- Reference `OpenVoiceOS/gh-automations` reusable workflows at `@dev`.
-- No Neon / `neon-*` references.
-- No meta-commentary in docs/commits/code (no history, no dates, describe current state only).
-- CI is provided by OpenVoiceOS/gh-automations.
-
-## Gotchas
-
-- README documents CLI flags (`--lang`, `--multi`, `--gradio`, `--cache`, `--title`, `--description`, `--info`, `--badge`) that `__main__.py` does not implement; only `--engine`, `--lang-engine`, `--port`, `--host`, `--multi` exist. The Gradio web UI and language defaults described in the README are not wired into the current CLI.
-- `gradio` and `flask` appear in `requirements/requirements.txt` but no source imports them; they are stale deps not used by the running server.
-- `pyproject.toml` and `setup.py` both define metadata/entry points; `pyproject.toml` is the source of truth (`setup.py` reads `version.py` manually).
-- `POST /lang_detect` calls `request.query_params.get("valid_langs").split(",")` and will error if `valid_langs` is absent.
-- Default port in `__main__.py` is 8080; the README Docker example maps container port 9666.
+- A test enforces that a language that a request names wins over a detected language.
+- A test enforces that the string `auto` does not reach the STT engine.
+- A test enforces that the UTCP manual lists the tools `stt`, `lang_detect` and `status`.
+- `dev` is the work branch, and a merge to it publishes an alpha (`release_workflow.yml`).
+- Do not edit `ovos_stt_http_server/version.py`. The release workflows write it.
+- A push to `master` publishes a stable release (`publish_stable.yml`).
