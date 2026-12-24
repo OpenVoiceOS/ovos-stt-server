@@ -60,7 +60,9 @@ class TestTranslateOrFail:
         assert response.json()["text"] == "hello"
 
     def test_no_translator(self, route):
-        assert _post(route, Model("bonjour", "fr-FR"), None).status_code == 501
+        response = _post(route, Model("bonjour", "fr-FR"), None)
+        assert response.status_code == 501
+        assert response.json()["detail"].startswith("This server has no translate plugin.")
 
     @pytest.mark.parametrize("answer", [RuntimeError("offline"), None, ""])
     def test_translator_fails(self, route, answer):
@@ -107,7 +109,13 @@ class TestAssumedLanguage:
         assert response.json()["text"] == "bonjour from None"
 
     def test_no_translator(self, route, container):
-        assert _post(route, container, None).status_code == 501
+        """English speech needs no translator, so the answer says how to name it."""
+        response = _post(route, container, None)
+        assert response.status_code == 501
+        detail = response.json()["detail"]
+        assert "could not find the language of the speech" in detail
+        assert "'language' field" in detail
+        assert "language detection plugin" in detail
 
     def test_detected_language(self, route, container, monkeypatch):
         monkeypatch.setattr(container, "detect_language", lambda *args: ("fr-FR", 0.9))
