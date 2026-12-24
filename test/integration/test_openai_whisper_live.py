@@ -15,8 +15,12 @@ def base_url():
     """Live uvicorn server with the openai_whisper router registered."""
     from ovos_stt_http_server.routers.openai_whisper import make_openai_whisper_router
 
+    class Translator:
+        def translate(self, text, target=None, source=None):
+            return f"[{target}] {text}"
+
     def register(app, model):
-        app.include_router(make_openai_whisper_router(model))
+        app.include_router(make_openai_whisper_router(model, translator=Translator()))
 
     yield from run_live_server(register)
 
@@ -69,4 +73,4 @@ def test_translations_via_openai_sdk(base_url):
         file=("audio.wav", wav_bytes, "audio/wav"),
         model="whisper-1",
     )
-    assert result.text == "hello world"
+    assert result.text == "[en] hello world"

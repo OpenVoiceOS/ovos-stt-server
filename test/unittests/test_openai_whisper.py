@@ -191,6 +191,10 @@ class TestTranscriptions:
 class TestTranslations:
     """Tests for POST /openai/v1/audio/translations."""
 
+    @pytest.fixture
+    def client(self):
+        return _client_with_translator()
+
     def test_json_response(self, client):
         """translations endpoint returns {text: ...} with json format."""
         resp = client.post(
@@ -199,7 +203,7 @@ class TestTranslations:
             data={"model": "whisper-1"},
         )
         assert resp.status_code == 200
-        assert resp.json()["text"] == "hello world"
+        assert resp.json()["text"] == "[en] hello world"
 
     def test_text_response_format(self, client):
         """translations endpoint supports response_format=text."""
@@ -209,7 +213,7 @@ class TestTranslations:
             data={"model": "whisper-1", "response_format": "text"},
         )
         assert resp.status_code == 200
-        assert resp.text == "hello world"
+        assert resp.text == "[en] hello world"
 
     def test_verbose_json_response_format(self, client):
         """translations endpoint supports verbose_json."""
@@ -220,7 +224,7 @@ class TestTranslations:
         )
         assert resp.status_code == 200
         body = resp.json()
-        assert body["text"] == "hello world"
+        assert body["text"] == "[en] hello world"
         assert body["language"] == "en"
 
     def test_empty_file_returns_400(self, client):
@@ -271,8 +275,8 @@ def test_translations_runs_through_translator():
     assert resp.json()["text"] == "[en] hello world"
 
 
-def test_translations_without_translator_returns_transcript():
-    """Without a translator, /translations returns the untranslated transcript."""
+def test_translations_without_translator_is_not_implemented():
+    """Text that is not in English never comes back as a translation."""
     import io
     from fastapi import FastAPI
     from ovos_stt_http_server.routers.openai_whisper import make_openai_whisper_router
@@ -284,8 +288,8 @@ def test_translations_without_translator_returns_transcript():
         files={"file": ("a.wav", _wav_bytes(), "audio/wav")},
         data={"model": "whisper-1"},
     )
-    assert resp.status_code == 200
-    assert resp.json()["text"] == "hello world"
+    assert resp.status_code == 501
+    assert "translate" in resp.json()["detail"]
 
 
 class LangCapturingModel:

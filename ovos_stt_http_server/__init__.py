@@ -36,7 +36,7 @@ def _load_translator():
 
     OpenAI's translations endpoint always returns English, so we run an extra
     translate step after ASR. Returns the translator, or ``None`` if no plugin
-    is configured/available (the endpoint then returns the untranslated text).
+    is configured/available (the endpoint then answers 501).
     """
     try:
         from ovos_plugin_manager.language import OVOSLangTranslationFactory
@@ -80,6 +80,42 @@ class TransformerPipelines:
         utterances, _ = self.utterance_transformers.transform(
             [utterance], {"lang": lang})
         return utterances[0] if utterances else utterance
+
+    def transcribe(self, audio: AudioData, lang: str = "auto") -> Tuple[str, str]:
+        """Transcribe audio and report the language the transcription used.
+
+        `process_audio` returns the utterance alone, so a caller that passed
+        "auto" could not tell which language the engine answered in.
+
+        Args:
+            audio: the audio to transcribe.
+            lang: a language code, or "auto" (or empty) to resolve one: from
+                the audio transformers, then the detector, then the configured
+                language.
+
+        Returns:
+            The utterance, and the language code the engine transcribed in.
+            The language is never "auto".
+
+        Raises:
+            UnresolvedLanguage: no step resolved a language.
+        """
+        return self._transcribe(audio, lang)[:2]
+
+    def transcribe_source(self, audio: AudioData, lang: str = "auto") -> Tuple[str, str]:
+        """Transcribe audio and report the language of the speech.
+
+        Returns:
+            The utterance, and the language that the client named or that the
+            audio showed. "auto" when the engine used the configured language,
+            because that says nothing about the speech.
+        """
+        utterance, lang, known = self._transcribe(audio, lang)
+        return utterance, lang if known else "auto"
+
+    def process_audio(self, audio: AudioData, lang: str = "auto") -> str:
+        """Transcribe audio and return the text alone."""
+        return self.transcribe(audio, lang)[0]
 
 
 class ModelContainer(TransformerPipelines):
@@ -125,21 +161,8 @@ class ModelContainer(TransformerPipelines):
         except NotImplementedError:
             raise NotImplementedError(f"{type(self.engine).__name__} does not support audio language detection") from None
 
-    def transcribe(self, audio: AudioData, lang: str = "auto") -> Tuple[str, str]:
-        """Transcribe audio and report the language the transcription used.
-
-        `process_audio` returns the utterance alone, so a caller that passed
-        "auto" could not tell which language the engine answered in. A router
-        that reports the language, or translates from it, needs that answer.
-
-        Args:
-            audio: the audio to transcribe.
-            lang: a language code, or "auto" (or empty) to resolve one.
-
-        Returns:
-            The utterance, and the language code the engine transcribed in.
-            The language is never "auto".
-        """
+    def _transcribe(self, audio: AudioData, lang: str) -> Tuple[str, str, bool]:
+        """The utterance, the language used, and whether it is known, not assumed."""
         lang = lang or "auto"
         _reject_invalid_audio(audio)
         audio, context = self.transform_audio(audio)
@@ -150,9 +173,9 @@ class ModelContainer(TransformerPipelines):
                 lang, _ = self.detect_language(audio, self.engine.available_languages)
             except Exception as e:
                 LOG.debug(f"language detection failed, falling back to configured lang: {e}")
-                lang = self.engine.lang
-        if lang == "auto":
-            # a detector that answers "auto" resolved nothing
+        # a detector that answers "auto" resolved nothing
+        known = lang != "auto"
+        if not known:
             lang = self.engine.lang
         lang = _reject_unresolved_lang(lang)
         try:
@@ -160,10 +183,7 @@ class ModelContainer(TransformerPipelines):
         except ValueError:
             _reject_unsupported_lang(lang, self.engine.available_languages)
             raise
-        return self.transform_utterance(utterance, lang), lang
-
-    def process_audio(self, audio: AudioData, lang: str = "auto"):
-        return self.transcribe(audio, lang)[0]
+        return self.transform_utterance(utterance, lang), lang, known
 
 
 class UnresolvedLanguage(ValueError):
@@ -284,35 +304,8 @@ class MultiModelContainer(TransformerPipelines):
         if lang in self.engines:
             self.engines.pop(lang)
 
-    def process_audio(self, audio: AudioData, lang: str):
-        """
-        Transcribes the provided audio using the engine for the specified language.
-        
-        Parameters:
-            audio (AudioData): Audio content to transcribe.
-            lang (str): Language code identifying which engine to use.
-        
-        Returns:
-            str: Transcribed text for the audio, or an empty string if no transcription is produced.
-        """
-        return self.transcribe(audio, lang)[0]
-
-    def transcribe(self, audio: AudioData, lang: str) -> Tuple[str, str]:
-        """Transcribe audio and report the language the transcription used.
-
-        Args:
-            audio: the audio to transcribe.
-            lang: a language code, or "auto" (or empty) to resolve one: from
-                the audio transformers, then the detector, then the configured
-                language.
-
-        Returns:
-            The utterance, and the language code the engine transcribed in.
-            The language is never "auto".
-
-        Raises:
-            UnresolvedLanguage: no step resolved a language.
-        """
+    def _transcribe(self, audio: AudioData, lang: str) -> Tuple[str, str, bool]:
+        """The utterance, the language used, and whether it is known, not assumed."""
         lang = lang or "auto"
         _reject_invalid_audio(audio)
         audio, context = self.transform_audio(audio)
@@ -323,9 +316,9 @@ class MultiModelContainer(TransformerPipelines):
                 lang, _ = self.detect_language(audio)
             except Exception as e:
                 LOG.debug(f"language detection failed, falling back to configured lang: {e}")
-                lang = self._configured_lang()
-        if lang == "auto":
-            # a detector that answers "auto" resolved nothing
+        # a detector that answers "auto" resolved nothing
+        known = lang != "auto"
+        if not known:
             lang = self._configured_lang()
         lang = _reject_unresolved_lang(lang)
         try:
@@ -335,7 +328,7 @@ class MultiModelContainer(TransformerPipelines):
             engine = self.engines.get(lang) or self.plugin_class
             _reject_unsupported_lang(lang, engine.available_languages)
             raise
-        return self.transform_utterance(utterance, lang), lang
+        return self.transform_utterance(utterance, lang), lang, known
 
 
 def create_app(stt_plugin: str, lang_plugin: str = None, multi: bool = False,
@@ -474,9 +467,10 @@ def create_app(stt_plugin: str, lang_plugin: str = None, multi: bool = False,
     except ImportError:
         LOG.debug("aiortc not installed; skipping vosk-webrtc router")
     from ovos_stt_http_server.routers.openai_whisper import make_openai_whisper_router
-    app.include_router(make_openai_whisper_router(model, translator=_load_translator()))
+    translator = _load_translator()
+    app.include_router(make_openai_whisper_router(model, translator=translator))
     from ovos_stt_http_server.routers.whisper_cpp_server import make_whisper_cpp_server_router
-    app.include_router(make_whisper_cpp_server_router(model))
+    app.include_router(make_whisper_cpp_server_router(model, translator=translator))
     from ovos_stt_http_server.routers.speechmatics import make_speechmatics_router
     app.include_router(make_speechmatics_router(model))
     from ovos_stt_http_server.routers.google_stt import make_google_stt_router

@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from ovos_stt_http_server.audio_utils import upload_to_audio_data
+from ovos_stt_http_server.translation import transcribe_to_english
 
 
 
@@ -92,7 +93,7 @@ def make_openai_whisper_router(model, translator=None) -> APIRouter:
             ``translate(text, target, source)`` method). OpenAI's
             ``/audio/translations`` always returns English, so when a translator
             is provided the transcript is translated to English after ASR. If
-            ``None``, the transcript is returned untranslated.
+            ``None``, speech that is not English answers 501.
 
     Returns:
         Configured :class:`~fastapi.APIRouter` prefixed with ``/openai``.
@@ -132,27 +133,18 @@ def make_openai_whisper_router(model, translator=None) -> APIRouter:
         duration = len(audio.frame_data) / (audio.sample_rate * audio.sample_width)
         lang = language or "auto"
 
-        # transcribe() reports the language the engine answered in, so a
-        # request that asked for "auto" no longer leaves lang unresolved: the
-        # translation below needs the real source, and verbose_json reports it.
-        if hasattr(model, "transcribe"):
+        # OpenAI /audio/translations always returns English: transcribe in the
+        # source language, then translate the text with the configured plugin.
+        if translate:
+            transcript = transcribe_to_english(model, audio, lang, translator)
+            lang = "en"
+        # transcribe() reports the language the engine answered in, and
+        # verbose_json reports it.
+        elif hasattr(model, "transcribe"):
             transcript, lang = model.transcribe(audio, lang)
             transcript = transcript or ""
         else:  # a model object that predates transcribe()
             transcript = model.process_audio(audio, lang) or ""
-        # OpenAI /audio/translations always returns English: transcribe in the
-        # source language, then translate the text to English (extra step after
-        # ASR) using the configured OVOS translate plugin.
-        if translate and translator is not None and transcript:
-            try:
-                transcript = translator.translate(
-                    transcript, target="en",
-                    source=None if lang == "auto" else lang,
-                ) or transcript
-            except Exception:
-                pass  # fall back to the untranslated transcript
-        if translate:
-            lang = "en"
 
         fmt = (response_format or "json").lower()
 
@@ -243,10 +235,9 @@ def make_openai_whisper_router(model, translator=None) -> APIRouter:
     ):
         """Translate audio to English text using the OVOS STT plugin.
 
-        The OVOS engine always transcribes in the detected or specified
-        language; true translation is not performed.  This endpoint exists so
-        that SDK callers targeting ``/audio/translations`` receive a valid
-        response without errors.
+        The engine transcribes in the detected language, and the configured
+        translate plugin gives the English text. With no plugin the answer is
+        501, and when the plugin fails it is 502.
 
         Args:
             file: Uploaded audio file.

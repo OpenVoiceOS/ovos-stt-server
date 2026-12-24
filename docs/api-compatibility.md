@@ -56,6 +56,17 @@ client script for each is in [`../examples/`](../examples/).
 > clients that read only the `text` field work either way. Clients that need the
 > full OpenAI JSON schema should be aware of this overlap.
 
+### Translation to English
+
+`/openai/v1/audio/translations` and `/whisper-cpp/inference` with
+`translate=true` send the transcript through the configured OVOS translate
+plugin. Without that plugin they answer 501, and when it fails they answer 502.
+English speech needs no translate plugin, but the server must know that it is
+English: `/whisper-cpp/inference` has a `language` field for it. For
+`/openai/v1/audio/translations`, which has no such field, start the server with
+a language detection plugin (`--lang-engine`). Otherwise English speech also
+gets 501 there.
+
 ## Planned / not mounted by default
 
 These routers exist in the package but are **not** mounted by `create_app()` in

@@ -33,6 +33,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from ovos_stt_http_server.audio_utils import multipart_audio_to_audiodata
+from ovos_stt_http_server.translation import transcribe_to_english
 
 
 # ---------------------------------------------------------------------------
@@ -49,7 +50,7 @@ class WhisperCppResponse(BaseModel):
 # Router factory
 # ---------------------------------------------------------------------------
 
-def make_whisper_cpp_server_router(model) -> APIRouter:
+def make_whisper_cpp_server_router(model, translator=None) -> APIRouter:
     """Create an ``APIRouter`` that emulates the whisper.cpp HTTP server API.
 
     The router uses the upstream ``whisper.cpp`` server's own paths under the
@@ -63,6 +64,7 @@ def make_whisper_cpp_server_router(model) -> APIRouter:
         model: Any object that exposes
                ``process_audio(audio: AudioData, lang: str) -> str``.
                Typically a ``ModelContainer`` or ``MultiModelContainer``.
+        translator: Optional OVOS ``LanguageTranslator`` for ``translate=true``.
 
     Returns:
         Configured ``APIRouter`` ready to pass to
@@ -74,6 +76,7 @@ def make_whisper_cpp_server_router(model) -> APIRouter:
         file: UploadFile,
         language: Optional[str],
         response_format: Optional[str],
+        translate: Optional[bool] = False,
     ):
         """Shared transcription logic for both endpoints.
 
@@ -86,6 +89,7 @@ def make_whisper_cpp_server_router(model) -> APIRouter:
             language: BCP-47 language code, or ``None`` / ``"auto"`` for
                       language auto-detection.
             response_format: ``"json"`` (default) or ``"text"``.
+            translate: Translate the transcript to English.
 
         Returns:
             ``JSONResponse`` containing ``{"text": "..."}`` when format is
@@ -94,7 +98,11 @@ def make_whisper_cpp_server_router(model) -> APIRouter:
         """
         file_bytes = await file.read()
         audio = multipart_audio_to_audiodata(file_bytes, file.filename or "audio.wav")
-        text = model.process_audio(audio, language or "auto") or ""
+        lang = language or "auto"
+        if translate:
+            text = transcribe_to_english(model, audio, lang, translator)
+        else:
+            text = model.process_audio(audio, lang) or ""
         if (response_format or "json").lower() == "text":
             return PlainTextResponse(text)
         return JSONResponse(WhisperCppResponse(text=text).model_dump())
@@ -121,8 +129,8 @@ def make_whisper_cpp_server_router(model) -> APIRouter:
         * ``response_format`` — ``"json"`` (default) or ``"text"``.
         * ``language`` — BCP-47 code; omit for auto-detection.
         * ``prompt`` — initial prompt; accepted, ignored.
-        * ``translate`` — accepted, ignored (translation is handled by a
-          separate OVOS plugin pipeline when needed).
+        * ``translate`` — translate the transcript to English with the
+          configured OVOS translate plugin. With no plugin the answer is 501.
 
         Args:
             file: Audio file upload (WAV, MP3, OGG, FLAC, …).
@@ -131,13 +139,13 @@ def make_whisper_cpp_server_router(model) -> APIRouter:
             response_format: ``"json"`` (default) or ``"text"``.
             language: BCP-47 language code; omit for auto-detection.
             prompt: Initial prompt hint (accepted, ignored).
-            translate: Translation flag (accepted, ignored).
+            translate: Translate the transcript to English.
 
         Returns:
             ``{"text": "<transcript>"}`` for JSON format; plain text
             otherwise.
         """
-        return await _transcribe(file, language, response_format)
+        return await _transcribe(file, language, response_format, translate)
 
     @router.post(
         "/v1/audio/transcriptions",
