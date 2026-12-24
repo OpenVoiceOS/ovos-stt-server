@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import ovos_stt_http_server as srv
 from ovos_stt_http_server.routers.openai_whisper import make_openai_whisper_router
 from ovos_stt_http_server.routers.whisper_cpp_server import make_whisper_cpp_server_router
 
@@ -72,3 +73,59 @@ class TestTranslateOrFail:
         response = _post(route, Model(text, lang), None)
         assert response.status_code == 200
         assert response.json()["text"] == text
+
+
+class Engine:
+    """An STT plugin that hears French and cannot detect a language."""
+    available_languages = {"en-US", "fr-FR"}
+
+    def __init__(self, config=None):
+        self.lang = "en-US"
+
+    def execute(self, audio, language=None):
+        return "bonjour"
+
+
+class SourceTranslator:
+    def translate(self, text, target=None, source=None):
+        return f"{text} from {source}"
+
+
+@pytest.fixture(params=[srv.ModelContainer, srv.MultiModelContainer])
+def container(request, monkeypatch):
+    monkeypatch.setattr(srv, "load_stt_plugin", lambda plugin: Engine)
+    return request.param("fake", config={"lang": "en-US"})
+
+
+@pytest.mark.parametrize("route", ROUTES, ids=["openai", "whisper.cpp"])
+class TestAssumedLanguage:
+    """The configured language says nothing about the speech."""
+
+    def test_translation(self, route, container):
+        response = _post(route, container, SourceTranslator())
+        assert response.status_code == 200
+        assert response.json()["text"] == "bonjour from None"
+
+    def test_no_translator(self, route, container):
+        assert _post(route, container, None).status_code == 501
+
+    def test_detected_language(self, route, container, monkeypatch):
+        monkeypatch.setattr(container, "detect_language", lambda *args: ("fr-FR", 0.9))
+        response = _post(route, container, SourceTranslator())
+        assert response.json()["text"] == "bonjour from fr-FR"
+
+    def test_detected_english(self, route, container, monkeypatch):
+        monkeypatch.setattr(container, "detect_language", lambda *args: ("en-US", 0.9))
+        assert _post(route, container, None).json()["text"] == "bonjour"
+
+    def test_language_of_an_audio_transformer(self, route, container, monkeypatch):
+        monkeypatch.setattr(container, "transform_audio",
+                            lambda audio: (audio, {"stt_lang": "fr-FR"}))
+        response = _post(route, container, SourceTranslator())
+        assert response.json()["text"] == "bonjour from fr-FR"
+
+
+def test_the_language_that_the_client_names(container):
+    make_router, url, form = ROUTES[1]
+    response = _post((make_router, url, {**form, "language": "en"}), container, None)
+    assert response.json()["text"] == "bonjour"
