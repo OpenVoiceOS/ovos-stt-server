@@ -1,92 +1,69 @@
-# Custom containers for ovos-stt-http-server
+# Containers
+<!-- agent-hint
+covers: a container image with the server and one STT plugin
+source: pyproject.toml, ovos_stt_http_server/__main__.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/configuration.md
+-->
 
-The base image installs only the server framework; the actual recognition engine
-is a separate OVOS STT plugin.  Build a custom image by layering a plugin on top.
+Use this page to build a container image with the server and your STT plugin.
 
-## Quick example — faster-whisper (local GPU/CPU inference)
+## Dockerfile
 
 ```dockerfile
-FROM ghcr.io/openvoiceos/ovos-stt-http-server:dev
+FROM python:3.11-slim
 
-RUN pip install --no-cache-dir --pre ovos-stt-plugin-fasterwhisper
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY config/mycroft.conf /config/mycroft/mycroft.conf
+RUN pip install --no-cache-dir uv && uv pip install --system --no-cache --prerelease=allow \
+    "ovos-stt-http-server[audio]" \
+    ovos-stt-plugin-fasterwhisper
 
-CMD ["--engine", "ovos-stt-plugin-fasterwhisper", \
-     "--host", "0.0.0.0", "--port", "9666"]
+ENV XDG_CONFIG_HOME=/config
+EXPOSE 8080
+
+ENTRYPOINT ["ovos-stt-server"]
+CMD ["--engine", "ovos-stt-plugin-fasterwhisper"]
 ```
 
-`config/mycroft.conf` for this image:
+For another plugin, change the package name and the `--engine` value.
+For MCP, install the `mcp` extra too, and add `"--mcp"` to `CMD`.
 
-```json
-{
-  "stt": {
-    "module": "ovos-stt-plugin-fasterwhisper",
-    "ovos-stt-plugin-fasterwhisper": {
-      "model": "small",
-      "language": "en"
-    }
-  }
-}
-```
+## Run
 
-Build and run:
+With this image, the server reads `/config/mycroft/mycroft.conf`.
+Put your `mycroft.conf` in a `config` folder and mount that folder:
 
 ```bash
-docker build -t my-stt-fasterwhisper .
-docker run -p 8080:9666 my-stt-fasterwhisper
+docker build -t my-stt-server .
+docker run -p 8080:8080 -v "$PWD/config:/config/mycroft" my-stt-server
 curl http://localhost:8080/status
 ```
 
-## Compose override for the custom image
-
-Create `docker-compose.override.yml` alongside the root `docker-compose.yml`:
+## Compose
 
 ```yaml
 services:
   ovos-stt:
     build: .
-    image: my-stt-fasterwhisper
-    command:
-      - "--engine"
-      - "ovos-stt-plugin-fasterwhisper"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "9666"
+    ports:
+      - "8080:8080"
     volumes:
       - ./config:/config/mycroft
-      - ~/.cache/huggingface:/root/.cache/huggingface   # reuse model cache
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8080/status')"]
 ```
 
-Run with `docker compose up` (Compose merges the override automatically).
-
-## Other plugin options
-
-| Plugin | Notes |
-|---|---|
-| `ovos-stt-plugin-citrinet` | Nvidia NeMo Citrinet — ONNX, CPU-friendly |
-| `ovos-stt-plugin-onnx-asr` | ONNX Runtime, many pre-trained models |
-| `ovos-stt-plugin-mms` | Meta MMS multilingual |
-
-## MCP / UTCP extras
-
-The server publishes a UTCP manual at `GET /utcp` with no extra dependencies.
-
-To give AI agents the MCP `transcribe` tool, install the extra and add
-`--mcp` to the command:
-
-```dockerfile
-RUN pip install --no-cache-dir --pre "ovos-stt-http-server[mcp]"
-CMD ["--engine", "ovos-stt-plugin-fasterwhisper", "--mcp"]
+```bash
+docker compose up --build
 ```
 
-The endpoint is then `http://<host>:9666/mcp`. See [ai-agents.md](ai-agents.md)
-to connect a client.
+The [ovos-docker-stt](https://github.com/OpenVoiceOS/ovos-docker-stt) repository has
+container files for some STT plugins.
+
+---
+[← AI agents](ai-agents.md) · [Home](index.md) · [Home Assistant →](wyoming-integration.md)
