@@ -15,7 +15,7 @@ These rules apply to all the routes:
 - The server accepts a key or a token and does not check it.
 - The plugin does the transcription. A model name from the client does not select a model.
 - The server gives no real word times and no real confidence values.
-- A WebSocket route keeps the audio until the client ends the stream, and then transcribes it one time. There are no partial transcripts.
+- A WebSocket route keeps the audio until the client ends the stream, and then transcribes it one time. There is no transcript before the end of the audio. A partial message, on a route that sends one, is empty or holds the full transcript.
 - Job results stay in the memory of the server process. A restart removes them.
 
 ## Routes

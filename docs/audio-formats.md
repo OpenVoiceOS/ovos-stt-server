@@ -17,7 +17,7 @@ The routes do not read the same formats. Check your route before you send audio.
 |---|---|---|---|
 | `/stt` | header read as samples | no | PCM at `sample_rate` and `sample_width` |
 | `/stt/json`, MCP `transcribe` | yes | no | PCM at `sample_rate` and `sample_width` |
-| OpenAI, Groq, ElevenLabs | yes | yes | PCM |
+| OpenAI, Groq, ElevenLabs | yes | yes | PCM; HTTP 400 if the file name ends in `.wav` |
 | whisper.cpp | yes | yes, by the file extension | a file with no extension must be WAV |
 | Azure REST | yes | no | HTTP 500 |
 | IBM Watson REST | yes | no | PCM |
