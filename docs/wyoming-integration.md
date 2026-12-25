@@ -25,6 +25,8 @@ It runs an OVOS STT plugin, so give it the client plugin of this server:
    uv pip install --prerelease=allow wyoming-ovos-stt ovos-stt-plugin-server
    ```
 
+   `--prerelease=allow` is necessary: the stable release of `wyoming-ovos-stt` does not give the requested language to the plugin.
+
 3. Put the address of this server in the `mycroft.conf` of that machine.
 
    ```json
