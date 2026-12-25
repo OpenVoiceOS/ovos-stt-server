@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.5a2](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.28.5a2) (2026-12-25)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.28.5a1...0.28.5a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#160](https://github.com/OpenVoiceOS/ovos-stt-server/pull/160) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.28.5a1](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.28.5a1) (2026-12-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.28.4a1...0.28.5a1)
@@ -264,8 +272,6 @@
 - docs: Wyoming integration via TigreGotico adapter repos [\#59](https://github.com/OpenVoiceOS/ovos-stt-server/pull/59) ([JarbasAl](https://github.com/JarbasAl))
 - feat: Microsoft Azure Speech STT compat router \(/azure-stt\) [\#58](https://github.com/OpenVoiceOS/ovos-stt-server/pull/58) ([JarbasAl](https://github.com/JarbasAl))
 - feat: Speechmatics-compatible STT router \(/speechmatics\) [\#57](https://github.com/OpenVoiceOS/ovos-stt-server/pull/57) ([JarbasAl](https://github.com/JarbasAl))
-- feat: AssemblyAI-compatible STT router \(/assemblyai\) [\#56](https://github.com/OpenVoiceOS/ovos-stt-server/pull/56) ([JarbasAl](https://github.com/JarbasAl))
-- feat: Google Cloud STT-compatible router \(/google\) [\#55](https://github.com/OpenVoiceOS/ovos-stt-server/pull/55) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.1.5a10](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a10) (2026-01-09)
 
@@ -277,19 +283,19 @@
 
 ## [0.1.5a7](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a7) (2025-12-19)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.1.5a4...0.1.5a7)
-
-## [0.1.5a4](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a4) (2025-12-18)
-
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.1.5a5...0.1.5a4)
-
-## [0.1.5a5](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a5) (2025-12-18)
-
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.1.5a3...0.1.5a5)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.1.5a3...0.1.5a7)
 
 ## [0.1.5a3](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a3) (2025-12-18)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.1.5a2...0.1.5a3)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.1.5a5...0.1.5a3)
+
+## [0.1.5a5](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a5) (2025-12-18)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.1.5a4...0.1.5a5)
+
+## [0.1.5a4](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a4) (2025-12-18)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-stt-server/compare/0.1.5a2...0.1.5a4)
 
 ## [0.1.5a2](https://github.com/OpenVoiceOS/ovos-stt-server/tree/0.1.5a2) (2025-12-18)
 
